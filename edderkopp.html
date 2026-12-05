@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edderkoppkabal</title>
+<style>
+  :root {
+    --gron: #2e7d32;
+    --gron-mork: #1b5e20;
+    --filt: #1f6b45;
+    --filt-mork: #0e3a25;
+    --bakgrunn: #12181b;
+    --panel: #1c2529;
+    --tekst: #eef3ef;
+    --dempa: #9fb0a6;
+    --gull: #ffd54a;
+    --raud: #c62828;
+    --svart: #151515;
+    --gap: 6px;
+    --n: 10;
+    --kant: 60px;
+    --w: min(74px, calc((min(100vw, 780px) - var(--kant) - (var(--n) - 1) * var(--gap)) / var(--n)));
+  }
+  @media (max-width: 520px) { :root { --gap: 4px; --kant: 30px; } main { padding: 8px !important; } .brett { padding: 4px !important; border-width: 3px !important; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bakgrunn); color: var(--tekst);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  header.tittel {
+    background: var(--gron); color: #fff; padding: 10px 16px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    box-shadow: 0 3px 0 var(--gron-mork);
+  }
+  header.tittel .heim { color: #fff; text-decoration: none; font-size: .9rem; background: rgba(0,0,0,.25); padding: 3px 10px; border-radius: 999px; }
+  @media (max-width: 430px) { header.tittel .lang { display: none; } }
+  header.tittel h1 { font-size: 1.15rem; margin: 0; }
+  header.tittel .info { margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  main { width: 100%; max-width: 780px; margin: 0 auto; padding: 12px; }
+
+  button {
+    font: inherit; font-weight: 700; color: #fff; cursor: pointer; border: 0; border-radius: 10px;
+    padding: 9px 14px; background: #455a64; box-shadow: 0 4px 0 rgba(0,0,0,.4);
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.hovud { background: var(--gron); box-shadow: 0 4px 0 var(--gron-mork); }
+  #bLyd { padding: 4px 10px; background: rgba(0,0,0,.25); box-shadow: none; font-size: 1.05rem; }
+  .verktoy { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .verktoy label { display: inline-flex; align-items: center; gap: 6px; color: var(--dempa); font-size: .9rem; margin-left: auto; }
+  .verktoy input { width: 5.5em; font: inherit; padding: 7px 8px; border-radius: 8px; border: 1px solid #4a5b62; background: #0f1518; color: var(--tekst); }
+  .skjult { display: none !important; }
+
+  .brett {
+    background: radial-gradient(ellipse at center, var(--filt) 0%, var(--filt-mork) 100%);
+    border: 6px solid #3b2a1a; border-radius: 22px; padding: 10px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,.45), 0 8px 24px rgba(0,0,0,.5);
+    min-height: calc(var(--w) * 7.2);
+    user-select: none; -webkit-user-select: none;
+  }
+  .rad { display: grid; grid-template-columns: repeat(var(--n), var(--w)); gap: var(--gap); justify-content: center; }
+  .rad.topp { margin-bottom: calc(var(--w) * .22); }
+  .haug {
+    position: relative; width: var(--w); height: calc(var(--w) * 1.4);
+    border-radius: calc(var(--w) * .1);
+    border: 1px dashed rgba(255,255,255,.28); background: rgba(255,255,255,.05);
+    color: rgba(255,255,255,.3);
+  }
+  .haug.celle { background: rgba(0,0,0,.18); }
+  .haug > .plass { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--w) * .45); }
+  .haug.celle > .plass { font-size: calc(var(--w) * .17); text-transform: uppercase; letter-spacing: .04em; }
+  .kort {
+    position: absolute; left: 0; top: 0; width: var(--w); height: calc(var(--w) * 1.4);
+    border-radius: calc(var(--w) * .1); background: #fdfdfb;
+    box-shadow: 0 1px 4px rgba(0,0,0,.5); border: 1px solid rgba(0,0,0,.25);
+    touch-action: none; cursor: pointer; color: var(--svart);
+  }
+  .kort.raud { color: var(--raud); }
+  .kort .hj {
+    position: absolute; top: 2%; left: 7%; right: 7%;
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 800; font-size: calc(var(--w) * .3); line-height: 1.05;
+  }
+  .kort .midt {
+    position: absolute; left: 0; right: 0; top: 28%; bottom: 4%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--w) * .62); line-height: 1;
+  }
+  .kort .midt.bok { font-size: calc(var(--w) * .46); font-weight: 800; font-family: Georgia, "Times New Roman", serif; }
+  .kort.bilete { background: linear-gradient(#fdfdfb 55%, #eef1f6); }
+  .kort.dreg { opacity: .25; }
+  .kort.rist { animation: rist .25s; }
+  @keyframes rist { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  #spokelse { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 50; width: var(--w); }
+  #spokelse .kort { box-shadow: 0 8px 18px rgba(0,0,0,.6); }
+  #melding { min-height: 1.5em; text-align: center; font-weight: 600; margin: 10px 0 0; }
+  #banner {
+    margin: 12px auto 0; max-width: 520px; text-align: center; font-weight: 800;
+    font-size: clamp(1.1rem, 4.5vw, 1.6rem); background: var(--gull); color: #2a2100;
+    padding: 10px 18px; border-radius: 14px; animation: pop .4s cubic-bezier(.2, 1.6, .4, 1);
+  }
+  #banner small { display: block; font-size: .6em; font-weight: 600; margin-top: 4px; }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #banner, .kort.rist { animation: none; } }
+  details { margin-top: 14px; color: var(--dempa); font-size: .9rem; }
+  details summary { cursor: pointer; color: var(--tekst); }
+  footer { text-align: center; color: var(--dempa); font-size: .8rem; padding: 10px; }
+  .verktoy .fargar { display: inline-flex; gap: 0; margin-left: auto; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,.4); }
+  .verktoy .fargar button { border-radius: 0; box-shadow: none; padding: 9px 11px; background: #37474f; }
+  .verktoy .fargar button.paa { background: var(--gron); }
+  .kort.bak {
+    background: repeating-linear-gradient(135deg, #24415f 0 6px, #1b3350 6px 12px);
+    border: calc(var(--w) * .04) solid #fdfdfb; cursor: default;
+  }
+  .haug.bunke { cursor: pointer; border-style: solid; }
+  .haug.bunke .kort.bak { cursor: pointer; }
+  .haug.ingen { border: 0; background: none; }
+  .teljar {
+    position: absolute; right: -4px; bottom: -6px; background: #0f1518; color: var(--tekst);
+    border-radius: 999px; font-size: .7rem; padding: 1px 6px; z-index: 3;
+  }
+</style>
+</head>
+<body>
+<header class="tittel">
+  <a class="heim" href="./" aria-label="Til framsida">← <span class="lang">Kortspel</span></a>
+  <h1>Edderkoppkabal</h1>
+  <span class="info" id="info"></span>
+  <button id="bLyd" aria-label="Lyd av eller på" title="Lyd av/på">🔊</button>
+</header>
+
+<main>
+  <div class="verktoy">
+    <button class="hovud" id="bNy">Ny kabal</button>
+    <button id="bAngre">Angre</button>
+    <div class="fargar" role="group" aria-label="Kor mange fargar">
+      <button data-f="1">1 farge</button><button data-f="2">2 fargar</button><button data-f="4">4 fargar</button>
+    </div>
+  </div>
+
+  <section class="brett" id="brett" aria-label="Kabalbrett">
+    <div class="rad topp" id="topp"></div>
+    <div class="rad" id="tabla"></div>
+  </section>
+
+  <div id="melding" role="status" aria-live="polite"></div>
+  <div id="banner" class="skjult" role="alert"></div>
+
+  <details>
+    <summary>Slik spelar du</summary>
+    <p>Edderkoppkabal blir spelt med to kortstokkar. Målet er å byggje heile rekkjer frå konge ned til ess i same farge. Ei ferdig rekkje går av seg sjølv opp til haugane øvst. Når alle åtte rekkjene er ferdige, har du vunne.</p>
+    <p>Eit kort kan leggjast på eit kort som er éin høgare, uansett farge. Men berre kort i same farge som ligg i rett rekkjefølgje, kan flyttast saman. Alle kort kan leggjast i ei tom kolonne.</p>
+    <p>Trykk på bunken oppe til venstre for å dele ut eitt nytt kort til kvar kolonne. Det går berre når ingen kolonne er tom.</p>
+    <p>Byrj med <b>1 farge</b> – det er lettast. Med 2 og 4 fargar blir det mykje vanskelegare.</p>
+    <p>Poeng: du startar med 500, mistar 1 for kvart trekk og får 100 for kvar ferdig rekkje.</p>
+  </details>
+</main>
+<footer>Laga for moro skuld.</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const RANG = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const SYM = ['♣', '♦', '♥', '♠'], FARGENAMN = ['kløver', 'ruter', 'hjarter', 'spar'];
+  // Kort: c = rang * 4 + farge, farge 0 = kløver, 1 = ruter, 2 = hjarter, 3 = spar
+  const rang = (c) => c >> 2, farge = (c) => c & 3, raud = (c) => farge(c) === 1 || farge(c) === 2;
+  const SETT = { 1: [3], 2: [3, 2], 4: [3, 2, 1, 0] };  // kva fargar som er med
+  const OPP = 0.3, NED = 0.13; // kor mykje av eit kort som er synleg i kolonnen (del av breidda)
+
+  /* Lyd laga med Web Audio, ingen lydfiler. */
+  const Lyd = (() => {
+    let ctx = null, paa = true;
+    try { paa = localStorage.getItem('kortspelLyd') !== 'av'; } catch (e) {}
+    function ac() {
+      if (!paa) return null;
+      try {
+        if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
+        if (ctx.state !== 'running') { ctx.resume(); return null; }
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(f, t0, dur, type, vol, f2) {
+      const c = ac(); if (!c) return;
+      const o = c.createOscillator(), v = c.createGain(), t = c.currentTime + t0;
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      v.gain.setValueAtTime(0.0001, t);
+      v.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+      v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + dur + 0.03);
+    }
+    function sus(t0, dur, vol, frek) {
+      const c = ac(); if (!c) return;
+      const n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = c.createBufferSource(), fl = c.createBiquadFilter(), v = c.createGain();
+      src.buffer = buf; fl.type = 'highpass'; fl.frequency.value = frek; v.gain.value = vol;
+      src.connect(fl); fl.connect(v); v.connect(c.destination); src.start(c.currentTime + t0);
+    }
+    return {
+      get paa() { return paa; },
+      byt() { paa = !paa; try { localStorage.setItem('kortspelLyd', paa ? 'paa' : 'av'); } catch (e) {} if (paa) ac(); return paa; },
+      vekk() { ac(); },
+      kort() { sus(0, 0.07, 0.3, 2500); },
+      opp() { sus(0, 0.06, 0.25, 2500); tone(880, 0.02, 0.12, 'triangle', 0.12); },
+      feil() { tone(160, 0, 0.12, 'sine', 0.3, 110); },
+      del() { [0, .05, .1].forEach((t) => sus(t, 0.06, 0.25, 2200)); },
+      rekkje() { [659, 784, 988, 1319].forEach((f, i) => tone(f, i * 0.07, 0.2, 'triangle', 0.16)); },
+      siger() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.22)); }
+    };
+  })();
+
+  let s, angre = [], start = null, klokke = null, vunne = false, fargar = 1;
+  try { fargar = [1, 2, 4].includes(+localStorage.getItem('edderkoppFargar')) ? +localStorage.getItem('edderkoppFargar') : 1; } catch (e) {}
+
+  function nyKabal() {
+    const d = [], fs = SETT[fargar];
+    for (let k = 0; k < 8; k++) for (let r = 0; r < 13; r++) d.push(r * 4 + fs[k % fs.length]);
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    s = { kol: [[], [], [], [], [], [], [], [], [], []], bunke: [], ferdige: [], trekk: 0, fargar };
+    for (let j = 0; j < 10; j++) { const n = j < 4 ? 6 : 5; for (let i = 0; i < n; i++) s.kol[j].push({ c: d.pop(), opp: i === n - 1 }); }
+    s.bunke = d;
+    angre = []; start = null; vunne = false;
+    clearInterval(klokke); klokke = null;
+    $('banner').classList.add('skjult');
+    for (const b of document.querySelectorAll('.fargar button')) b.classList.toggle('paa', +b.dataset.f === fargar);
+    melding('');
+    teikn();
+  }
+
+  /* ---------- Reglar ---------- */
+  const kol = (n) => s.kol[+n.slice(1)];
+  function kanFlyttast(n, i) {
+    if (n[0] !== 'k') return false;
+    const h = kol(n);
+    if (i < 0 || i >= h.length || !h[i].opp) return false;
+    for (let k = i; k < h.length - 1; k++) {
+      const a = h[k].c, b = h[k + 1].c;
+      if (farge(a) !== farge(b) || rang(a) !== rang(b) + 1) return false;
+    }
+    return true;
+  }
+  function lovleg(fra, i, til) {
+    if (fra === til || !til || til[0] !== 'k' || !kanFlyttast(fra, i)) return false;
+    const t = kol(til), c = kol(fra)[i].c;
+    return !t.length || rang(t[t.length - 1].c) === rang(c) + 1;
+  }
+  function snuTopp(h) { if (h.length && !h[h.length - 1].opp) h[h.length - 1].opp = true; }
+  // Ei heil rekkje (konge til ess i same farge) nedst i kolonnen går opp av seg sjølv
+  function sjekkRekkje(j) {
+    const h = s.kol[j];
+    if (h.length < 13) return false;
+    const i = h.length - 13;
+    if (rang(h[i].c) !== 12 || !kanFlyttast('k' + j, i)) return false;
+    s.ferdige.push(farge(h[i].c));
+    h.splice(i); snuTopp(h);
+    Lyd.rekkje();
+    melding('Ei rekkje er ferdig! ' + s.ferdige.length + ' av 8.');
+    return true;
+  }
+
+  function lagre() { angre.push(JSON.stringify(s)); if (angre.length > 300) angre.shift(); }
+  function startKlokke() {
+    if (start !== null) return;
+    start = Date.now();
+    klokke = setInterval(visInfo, 1000);
+  }
+
+  function flytt(fra, i, til) {
+    if (!lovleg(fra, i, til)) return false;
+    lagre(); startKlokke();
+    const a = kol(fra), b = kol(til);
+    b.push(...a.splice(i)); snuTopp(a);
+    s.trekk++;
+    Lyd.kort();
+    sjekkRekkje(+til.slice(1));
+    return true;
+  }
+
+  function delUt() {
+    if (!s.bunke.length) { melding('Bunken er tom.'); return false; }
+    if (s.kol.some((h) => !h.length)) { Lyd.feil(); melding('Alle kolonnane må ha minst eitt kort før du kan dele ut.'); return false; }
+    lagre(); startKlokke();
+    for (let j = 0; j < 10; j++) s.kol[j].push({ c: s.bunke.pop(), opp: true });
+    s.trekk++;
+    Lyd.del();
+    for (let j = 0; j < 10; j++) sjekkRekkje(j);
+    return true;
+  }
+
+  // Trykk på eit kort: finn beste plass sjølv (helst same farge, så ein annan farge, så tom kolonne)
+  function autoFlytt(fra, i) {
+    if (!kanFlyttast(fra, i)) return false;
+    const c = kol(fra)[i].c, j0 = +fra.slice(1), rekkjefolgje = [];
+    for (let d = 1; d < 10; d++) rekkjefolgje.push((j0 + d) % 10);
+    const topp = (j) => s.kol[j][s.kol[j].length - 1];
+    for (const j of rekkjefolgje) if (s.kol[j].length && farge(topp(j).c) === farge(c) && flytt(fra, i, 'k' + j)) return true;
+    for (const j of rekkjefolgje) if (s.kol[j].length && flytt(fra, i, 'k' + j)) return true;
+    if (i > 0) for (const j of rekkjefolgje) if (!s.kol[j].length && flytt(fra, i, 'k' + j)) return true;
+    return false;
+  }
+
+  const poeng = () => Math.max(0, 500 - s.trekk + 100 * s.ferdige.length);
+  function sjekkSiger() {
+    if (vunne || s.ferdige.length < 8) return;
+    vunne = true;
+    clearInterval(klokke); klokke = null;
+    const b = $('banner');
+    b.innerHTML = '🏆 Alle åtte rekkjene er ferdige!<small></small>';
+    b.lastChild.textContent = poeng() + ' poeng · ' + s.trekk + ' trekk · ' + tid() + ' · ' + s.fargar + (s.fargar === 1 ? ' farge' : ' fargar') + '.';
+    b.classList.remove('skjult');
+    Lyd.siger();
+  }
+
+  /* ---------- Teikning ---------- */
+  function kortHTML(c, opp, namn, i, topp) {
+    const stil = topp ? ' style="top:calc(var(--w) * ' + topp.toFixed(2) + ')"' : '';
+    const data = namn ? ' data-haug="' + namn + '" data-i="' + i + '"' : '';
+    if (!opp) return '<div class="kort bak"' + data + stil + '></div>';
+    const r = rang(c), f = farge(c), bilete = r >= 10;
+    return '<div class="kort' + (raud(c) ? ' raud' : '') + (bilete ? ' bilete' : '') + '"' + data + stil +
+      ' aria-label="' + FARGENAMN[f] + ' ' + RANG[r] + '"><span class="hj"><b>' + RANG[r] + '</b><span>' + SYM[f] + '</span></span>' +
+      '<span class="midt' + (bilete ? ' bok' : '') + '">' + (bilete ? RANG[r] + SYM[f] : SYM[f]) + '</span></div>';
+  }
+
+  function teikn() {
+    const igjen = s.bunke.length / 10;
+    let t = '<div class="haug bunke" data-haug="bunke" title="Del ut (' + igjen + ' att)"><span class="plass">↻</span>';
+    for (let k = 0; k < igjen; k++) t += '<div class="kort bak" data-haug="bunke" style="left:' + (k * 3) + 'px"></div>';
+    if (igjen) t += '<span class="teljar">' + igjen + '</span>';
+    t += '</div><div class="haug ingen"></div>';
+    for (let m = 0; m < 8; m++) {
+      t += '<div class="haug" title="Ferdig rekkje"><span class="plass">' + (m + 1) + '</span>';
+      if (m < s.ferdige.length) t += kortHTML(12 * 4 + s.ferdige[m], true);
+      t += '</div>';
+    }
+    $('topp').innerHTML = t;
+
+    let k = '';
+    for (let j = 0; j < 10; j++) {
+      const h = s.kol[j];
+      let y = 0, inn = '';
+      h.forEach((x, i) => { inn += kortHTML(x.c, x.opp, 'k' + j, i, y); if (i < h.length - 1) y += x.opp ? OPP : NED; });
+      k += '<div class="haug" data-haug="k' + j + '" style="height:calc(var(--w) * ' + (y + 1.4).toFixed(2) + ')">' + inn + '</div>';
+    }
+    $('tabla').innerHTML = k;
+    $('bAngre').disabled = !angre.length || vunne;
+    visInfo();
+  }
+  function tid() {
+    const sek = start === null ? 0 : Math.floor((Date.now() - start) / 1000);
+    return Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0');
+  }
+  function visInfo() { if (!vunne) $('info').textContent = 'Poeng: ' + poeng() + ' · Trekk: ' + s.trekk + ' · ' + tid(); }
+  function melding(t) { $('melding').textContent = t; }
+
+  /* ---------- Trykk og dra ---------- */
+  let dra = null;
+  const brett = $('brett');
+  function ryddDra() {
+    if (dra && dra.spokelse) dra.spokelse.remove();
+    document.querySelectorAll('.kort.dreg').forEach((e) => e.classList.remove('dreg'));
+    dra = null;
+  }
+  brett.addEventListener('pointerdown', (e) => {
+    if (vunne || (e.button !== undefined && e.button > 0)) return;
+    const hEl = e.target.closest('.haug');
+    if (!hEl || !hEl.dataset.haug) return;
+    const kEl = e.target.closest('.kort');
+    dra = { haug: hEl.dataset.haug, i: kEl && kEl.dataset.i !== undefined ? +kEl.dataset.i : -1, x0: e.clientX, y0: e.clientY, el: kEl, spokelse: null, id: e.pointerId };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dra || e.pointerId !== dra.id) return;
+    if (!dra.spokelse) {
+      if (Math.hypot(e.clientX - dra.x0, e.clientY - dra.y0) < 8) return;
+      if (dra.i < 0 || !kanFlyttast(dra.haug, dra.i)) return;
+      const r = dra.el.getBoundingClientRect();
+      const sp = document.createElement('div');
+      sp.id = 'spokelse';
+      const n = kol(dra.haug).length;
+      let y = 0;
+      for (let i = dra.i; i < n; i++) {
+        const o = document.querySelector('.kort[data-haug="' + dra.haug + '"][data-i="' + i + '"]');
+        if (!o) continue;
+        const kl = o.cloneNode(true);
+        kl.style.top = 'calc(var(--w) * ' + y.toFixed(2) + ')';
+        sp.appendChild(kl); o.classList.add('dreg'); y += OPP;
+      }
+      document.body.appendChild(sp);
+      dra.spokelse = sp; dra.dx = dra.x0 - r.left; dra.dy = dra.y0 - r.top;
+    }
+    dra.spokelse.style.transform = 'translate(' + (e.clientX - dra.dx) + 'px,' + (e.clientY - dra.dy) + 'px)';
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!dra || e.pointerId !== dra.id) return;
+    const d = dra;
+    let ok;
+    if (d.spokelse) {
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const mal = under && under.closest('.haug');
+      ok = !!(mal && mal.dataset.haug && flytt(d.haug, d.i, mal.dataset.haug));
+      ryddDra();
+    } else {
+      ryddDra();
+      if (d.haug === 'bunke') { if (delUt()) { teikn(); sjekkSiger(); } else teikn(); return; }
+      if (d.i < 0) return;
+      ok = autoFlytt(d.haug, d.i);
+    }
+    if (ok) { if (!/rekkje/.test($('melding').textContent)) melding(''); teikn(); sjekkSiger(); return; }
+    teikn();
+    if (d.i >= 0 && d.haug[0] === 'k' && kol(d.haug)[d.i] && kol(d.haug)[d.i].opp) {
+      Lyd.feil();
+      const el = document.querySelector('.kort[data-haug="' + d.haug + '"][data-i="' + d.i + '"]');
+      if (el) el.classList.add('rist');
+      melding(kanFlyttast(d.haug, d.i) ? 'Det kortet kan ikkje flyttast dit no.' : 'Berre kort i same farge som ligg i rekkjefølgje, kan flyttast saman.');
+    }
+  });
+  window.addEventListener('pointercancel', () => { ryddDra(); teikn(); });
+
+  $('bNy').onclick = nyKabal;
+  for (const b of document.querySelectorAll('.fargar button')) b.onclick = () => {
+    fargar = +b.dataset.f; try { localStorage.setItem('edderkoppFargar', fargar); } catch (e) {}
+    nyKabal();
+  };
+  $('bAngre').onclick = () => {
+    if (!angre.length || vunne) return;
+    s = JSON.parse(angre.pop());
+    Lyd.kort(); melding(''); teikn();
+  };
+  const visLyd = () => { $('bLyd').textContent = Lyd.paa ? '🔊' : '🔇'; };
+  $('bLyd').onclick = () => { Lyd.byt(); visLyd(); };
+  visLyd();
+  document.addEventListener('pointerdown', () => Lyd.vekk(), { once: true });
+
+  // Til testing
+  window.__edderkopp = {
+    get s() { return s; }, get vunne() { return vunne; },
+    set(ny) { s = ny; angre = []; vunne = false; teikn(); },
+    lovleg, delUt: () => { const r = delUt(); teikn(); sjekkSiger(); return r; },
+    flytt: (a, i, b) => { const r = flytt(a, i, b); teikn(); sjekkSiger(); return r; }
+  };
+  nyKabal();
+})();
+</script>
+</body>
+</html>
