@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Puslespel</title>
+<style>
+  :root {
+    --gron: #2e7d32; --gron-mork: #1b5e20; --bakgrunn: #12181b; --panel: #1c2529;
+    --tekst: #eef3ef; --dempa: #9fb0a6; --gull: #ffd54a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bakgrunn); color: var(--tekst);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+  }
+  body.spelar { height: 100vh; height: 100dvh; overflow: hidden; }
+  header.tittel {
+    background: var(--gron); color: #fff; padding: 10px 16px; flex: none;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    box-shadow: 0 3px 0 var(--gron-mork); position: relative; z-index: 2;
+  }
+  header.tittel .heim { color: #fff; text-decoration: none; font-size: .9rem; background: rgba(0,0,0,.25); padding: 3px 10px; border-radius: 999px; }
+  header.tittel h1 { font-size: 1.15rem; margin: 0; }
+  body.spelar header.tittel { flex-wrap: nowrap; }
+  body.spelar header.tittel h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.spelar header.tittel > :not(h1) { flex: none; }
+  header.tittel .info { margin-left: auto; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  @media (max-width: 430px) { header.tittel .lang { display: none; } header.tittel { gap: 8px; padding: 10px; } }
+
+  button, .knapp {
+    font: inherit; font-weight: 700; color: #fff; cursor: pointer; border: 0; border-radius: 10px;
+    padding: 9px 14px; background: #455a64; box-shadow: 0 4px 0 rgba(0,0,0,.4);
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  button:focus-visible, .knapp:focus-within, a:focus-visible { outline: 3px solid var(--gull); outline-offset: 2px; }
+  button.hovud, .knapp.hovud { background: var(--gron); box-shadow: 0 4px 0 var(--gron-mork); }
+  button[aria-pressed="true"] { background: var(--gull); color: #2a2100; }
+  #bLyd { padding: 4px 10px; background: rgba(0,0,0,.25); box-shadow: none; font-size: 1.05rem; }
+  .skjult { display: none !important; }
+
+  /* Nivåval */
+  #val { width: 100%; max-width: 1000px; margin: 0 auto; padding: 18px 14px 30px; }
+  #val > p { color: var(--dempa); margin: 0 0 16px; line-height: 1.45; }
+  .nivaa { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+  @media (max-width: 480px) { .nivaa { grid-template-columns: 1fr 1fr; gap: 10px; } .flis .tekst { padding: 9px 10px 11px !important; } }
+  .flis {
+    display: block; text-align: left; padding: 0; overflow: hidden; background: var(--panel); color: inherit;
+    border-radius: 16px; border: 2px solid transparent; box-shadow: 0 5px 0 rgba(0,0,0,.45); font-weight: 400;
+    transition: transform .15s, border-color .15s;
+  }
+  .flis:hover { transform: translateY(-3px); border-color: var(--gull); }
+  .flis canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
+  .flis .tekst { display: block; padding: 12px 14px 14px; }
+  .flis b { display: block; font-size: 1.05rem; }
+  .flis span.bitar { display: block; color: var(--dempa); font-size: .9rem; margin-top: 3px; line-height: 1.35; }
+  .flis span.status { display: block; color: var(--gull); font-size: .88rem; font-weight: 700; margin-top: 5px; min-height: 1.25em; }
+  .eige { margin-top: 22px; background: var(--panel); border-radius: 16px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+  .eige h2 { margin: 0; font-size: 1.05rem; flex-basis: 100%; }
+  .eige p { margin: 0; color: var(--dempa); font-size: .9rem; flex-basis: 100%; }
+  .eige select { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #4a5b62; background: #0f1518; color: var(--tekst); }
+  .eige label.val { display: inline-flex; align-items: center; gap: 8px; }
+  .eige input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gron); }
+  .eige input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  /* Bordet */
+  #spel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .verktoy { display: flex; gap: 8px; padding: 10px 10px 12px; overflow-x: auto; flex: none; }
+  .verktoy button { white-space: nowrap; flex: none; padding: 8px 12px; font-size: .93rem; }
+  .bord { position: relative; flex: 1; min-height: 0; background: #2b211a; }
+  #lerret { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  #lerret.held { cursor: grabbing; }
+  #tips {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); pointer-events: none;
+    background: rgba(12,18,20,.88); color: var(--tekst); border-radius: 12px; padding: 8px 14px; font-size: .93rem;
+    text-align: center; max-width: calc(100% - 24px); width: max-content; transition: opacity .4s;
+  }
+  #tips.borte { opacity: 0; }
+  #banner {
+    position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+    text-align: center; font-weight: 800; font-size: clamp(1.1rem, 3vw, 1.5rem);
+    background: var(--gull); color: #2a2100; padding: 12px 20px 16px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  #banner small { display: block; font-size: .95rem; font-weight: 600; margin: 3px 0 10px; }
+  #banner div { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; font-size: 1rem; }
+  details { margin-top: 22px; color: var(--dempa); font-size: .93rem; line-height: 1.5; }
+  details summary { cursor: pointer; color: var(--tekst); }
+</style>
+</head>
+<body>
+<header class="tittel">
+  <a class="heim" href="./" aria-label="Til framsida">← <span class="lang">Kortspel</span></a>
+  <h1 id="tittel">Puslespel</h1>
+  <span class="info" id="info"></span>
+  <button id="bLyd" aria-label="Lyd av eller på" title="Lyd av/på">🔊</button>
+</header>
+
+<main id="val">
+  <p>Åtte puslespel, frå 12 store bitar til 140 små. Dei tre siste har bitar som òg må snuast rett veg.</p>
+  <div class="nivaa" id="nivaa"></div>
+  <section class="eige">
+    <h2>Bruk ditt eige bilete</h2>
+    <p>Biletet blir verande på eininga di. Det blir ikkje sendt nokon stad.</p>
+    <label class="val">Bitar
+      <select id="eigeTal"></select>
+    </label>
+    <label class="val"><input type="checkbox" id="eigeSnu"> Bitane må snuast</label>
+    <label class="knapp hovud">Vel bilete<input type="file" id="eigeFil" accept="image/*"></label>
+  </section>
+  <details>
+    <summary>Slik spelar du</summary>
+    <p>Dra bitane inn på brettet. Når ein bit ligg rett, klikkar han på plass. To bitar som høyrer saman, festar seg i kvarandre same kvar på bordet dei ligg, og kan flyttast som éin.</p>
+    <p>På nivå 1–4 klikkar alle bitar fast på rett plass på brettet. Frå nivå 5 gjeld det berre kantbitane – resten må få tak i ein nabo.</p>
+    <p>På nivå 6–8 er bitane snudde. Trykk på ein bit for å snu han ein kvart omgang.</p>
+    <p>Rull med musehjulet eller knip med to fingrar for å zoome. Dra i bordet for å flytte utsnittet når du har zooma inn.</p>
+    <p>Spelet hugsar kvar bitane låg, så du kan halde fram seinare på same eininga. Det gjeld ikkje dine eigne bilete.</p>
+  </details>
+</main>
+
+<section id="spel" class="skjult">
+  <div class="verktoy">
+    <button id="bNivaa">Alle nivå</button>
+    <button id="bBilete" aria-pressed="false">Sjå biletet</button>
+    <button id="bKant" aria-pressed="false">Berre kantbitar</button>
+    <button id="bRydd">Rydd bitane</button>
+    <button id="bHint">Hint</button>
+    <button id="bHeile" class="skjult">Heile bordet</button>
+    <button id="bOmatt">Start på nytt</button>
+  </div>
+  <div class="bord">
+    <canvas id="lerret" aria-label="Puslespelbord"></canvas>
+    <div id="tips" class="borte" role="status" aria-live="polite"></div>
+    <div id="banner" class="skjult" role="alert"></div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const PW = 1600, PH = 1200;      // motivstorleik i pikslar
+  const BW = 1200, BH = 900;       // brettet i bordkoordinatar
+  const NIVAA = [
+    { namn: 'Fjorden',          k: 4,  r: 3,  skugge: true },
+    { namn: 'Under vatnet',     k: 5,  r: 4,  skugge: true },
+    { namn: 'Bryggjerekkja',    k: 7,  r: 5 },
+    { namn: 'Nordlys',          k: 8,  r: 6 },
+    { namn: 'Blomsterenga',     k: 10, r: 7,  streng: true },
+    { namn: 'Kretskortet',      k: 8,  r: 6,  streng: true, snu: true },
+    { namn: 'Serverrommet',     k: 11, r: 8,  streng: true, snu: true },
+    { namn: 'Glasmosaikken',    k: 14, r: 10, streng: true, snu: true }
+  ];
+  const roleg = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hent = (n) => { try { return JSON.parse(localStorage.getItem(n)); } catch (e) { return null; } };
+  const legg = (n, v) => { try { v === null ? localStorage.removeItem(n) : localStorage.setItem(n, JSON.stringify(v)); } catch (e) {} };
+
+  /* ---------- Lyd laga med Web Audio, ingen lydfiler ---------- */
+  const Lyd = (() => {
+    let ctx = null, paa = true;
+    try { paa = localStorage.getItem('kortspelLyd') !== 'av'; } catch (e) {}
+    function ac() {
+      if (!paa) return null;
+      try {
+        if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
+        if (ctx.state !== 'running') { ctx.resume(); return null; }
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(f, t0, dur, type, vol, f2) {
+      const c = ac(); if (!c) return;
+      const o = c.createOscillator(), v = c.createGain(), t = c.currentTime + t0;
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      v.gain.setValueAtTime(0.0001, t);
+      v.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+      v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + dur + 0.03);
+    }
+    return {
+      get paa() { return paa; },
+      byt() { paa = !paa; try { localStorage.setItem('kortspelLyd', paa ? 'paa' : 'av'); } catch (e) {} if (paa) ac(); return paa; },
+      vekk() { ac(); },
+      klikk() { tone(1500, 0, 0.04, 'square', 0.07, 700); tone(420, 0.015, 0.09, 'triangle', 0.25, 260); },
+      snu() { tone(500, 0, 0.05, 'triangle', 0.1, 650); },
+      siger() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.22)); }
+    };
+  })();
+
+  /* ---------- Motiv, teikna med kode ---------- */
+  function slump(fro) {
+    let a = fro >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function overgang(c, x0, y0, x1, y1, stopp) {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    stopp.forEach((s, i) => g.addColorStop(i / (stopp.length - 1), s)); return g;
+  }
+  function glo(c, x, y, r, inn, ut) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, inn); g.addColorStop(1, ut); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  function poly(c, p, fyll) { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = fyll; c.fill(); }
+  function rygg(R, y, amp, ru) { // fjellrygg med midtpunktforskyving
+    let p = [y + (R() - .5) * amp, y + (R() - .5) * amp];
+    while (p.length < 129) { const n = []; for (let i = 0; i < p.length - 1; i++) n.push(p[i], (p[i] + p[i + 1]) / 2 + (R() - .5) * amp); n.push(p[p.length - 1]); p = n; amp *= ru; }
+    return p.map((v, i) => [i * PW / 128, v]);
+  }
+  function fjell(c, topp, botn, fyll) { poly(c, topp.concat([[PW, botn], [0, botn]]), fyll); }
+  function tind(c, R, x, y, b, h, lys, mork, sno, snoM) { // fjelltopp med lys og skuggeside
+    const kam = [[x, y - h]], v = [], d = []; for (let i = 1; i <= 6; i++) { const t = i / 6; kam.push([x + (R() - .35) * b * .16 * (1 + t), y - h + h * t]); v.push([x - b * t + (i < 6 ? (R() - .5) * b * .1 : 0), y - h + h * t]); d.push([x + b * t + (i < 6 ? (R() - .5) * b * .1 : 0), y - h + h * t]); }
+    poly(c, [kam[0], ...v, ...kam.slice(1).reverse()], lys); poly(c, [kam[0], ...d, ...kam.slice(1).reverse()], mork);
+    if (sno) { poly(c, [kam[0], v[0], v[1], [x - b * .24, y - h * .72], [x - b * .17, y - h * .56], [x - b * .08, y - h * .7], kam[2], kam[1]], sno); poly(c, [kam[0], d[0], d[1], [x + b * .25, y - h * .74], [x + b * .16, y - h * .55], kam[2], kam[1]], snoM); }
+  }
+  function gran(c, x, y, h, f1, f2, sno) {
+    c.fillStyle = '#3b2716'; c.fillRect(x - h * .03, y - h * .1, h * .06, h * .1);
+    for (let i = 0; i < 4; i++) {
+      const yb = y - h * .08 - i * h * .2, b = h * (.27 - i * .052), t = yb - h * .34;
+      poly(c, [[x - b, yb], [x, t], [x + b, yb]], i % 2 ? f1 : f2);
+      if (sno) poly(c, [[x - b * .55, yb - h * .15], [x, t], [x + b * .4, yb - h * .2], [x + b * .1, yb - h * .15], [x - b * .2, yb - h * .18]], sno);
+    }
+  }
+  function ellipse(c, x, y, a, b, rot, fyll) { c.beginPath(); c.ellipse(x, y, a, b, rot, 0, 7); c.fillStyle = fyll; c.fill(); }
+
+  const MOTIV = [
+    function fjorden(c) {
+      const R = slump(11);
+      c.fillStyle = overgang(c, 0, 0, 0, 760, ['#2b4c8c', '#7b7fb8', '#f2a07b', '#ffd9a0']); c.fillRect(0, 0, PW, 760);
+      glo(c, 1010, 560, 420, 'rgba(255,240,190,.95)', 'rgba(255,220,150,0)');
+      ellipse(c, 1010, 560, 70, 70, 0, '#fff6d6');
+      for (let i = 0; i < 9; i++) { const x = R() * PW, y = 90 + R() * 300; for (let j = 0; j < 6; j++) ellipse(c, x + (R() - .5) * 220, y + (R() - .5) * 26, 70 + R() * 60, 12 + R() * 14, 0, 'rgba(255,214,196,.28)'); }
+      [[470, 330, 330], [1180, 330, 300], [640, 300, 390], [960, 260, 230], [800, 280, 290]].forEach((t) => tind(c, R, t[0], 760, t[1], t[2], '#a593b8', '#6d76a6', '#fff1e4', '#c3c3e0'));
+      const v = [[0, 210], [130, 260], [240, 230], [380, 380], [500, 470], [610, 620], [720, 760], [0, 760]]; poly(c, v, overgang(c, 0, 210, 500, 760, ['#33476b', '#2f5a53']));
+      for (let i = 0; i < 260; i++) { const x = R() * 640, y = 330 + R() * 430; if (y > 235 + x * .8) gran(c, x, y, 34 + R() * 26, '#1f473c', '#295546'); }
+      const h = [[PW, 170], [1500, 260], [1400, 250], [1290, 470], [1200, 610], [1090, 760], [PW, 760]]; poly(c, h, overgang(c, PW, 170, 1150, 760, ['#4a3f62', '#39554f']));
+      for (let i = 0; i < 260; i++) { const x = 1100 + R() * 500, y = 380 + R() * 380; if (y > 1160 - (x - 1090) * -.0 - (x - 1090) * 1.0 + 0 && y < 758) gran(c, x, y, 34 + R() * 26, '#274a3f', '#30584a'); }
+      c.fillStyle = overgang(c, 0, 750, 0, 1200, ['#f0b68d', '#6f86a8', '#1f3c5c']); c.fillRect(0, 750, PW, 450);
+      for (let i = 0; i < 520; i++) { const y = 755 + Math.pow(R(), 1.4) * 440, b = 20 + (y - 750) * .3 * R(); c.fillStyle = R() < .5 ? 'rgba(255,235,200,.22)' : 'rgba(24,48,80,.2)'; c.fillRect(R() * PW - b, y, b * 2, 2 + (y - 750) / 90); }
+      for (let i = 0; i < 90; i++) { const y = 760 + i * 4.6, b = 14 + R() * (30 + i * .8); c.fillStyle = 'rgba(255,244,205,.6)'; c.fillRect(1010 - b + (R() - .5) * 30, y, b * 2, 3); }
+      // seglbåt
+      poly(c, [[700, 640], [700, 880], [560, 880]], '#fffaf0'); poly(c, [[712, 670], [712, 880], [800, 880]], '#e9463b');
+      c.fillStyle = '#5a3a20'; c.fillRect(701, 630, 9, 265); poly(c, [[540, 892], [820, 892], [780, 940], [585, 940]], '#8b2f1d'); c.fillStyle = '#fff'; c.fillRect(546, 895, 268, 8);
+      // naust og brygge
+      poly(c, [[0, 1010], [330, 985], [520, 1080], [600, 1200], [0, 1200]], '#40573a');
+      for (let i = 0; i < 700; i++) { const x = R() * 560, y = 1010 + R() * 190; if (y > 990 + Math.max(0, x - 330) * .75) { c.strokeStyle = ['#5f7d46', '#7a9552', '#34502f'][i % 3]; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - .5) * 14, y - 18 - R() * 18); c.stroke(); } }
+      c.fillStyle = '#b3261e'; c.fillRect(90, 830, 270, 190); for (let x = 90; x < 360; x += 18) { c.fillStyle = 'rgba(60,0,0,.28)'; c.fillRect(x, 830, 3, 190); }
+      poly(c, [[60, 838], [225, 710], [390, 838]], '#3a3f45'); poly(c, [[110, 832], [225, 742], [340, 832]], '#b3261e');
+      c.fillStyle = '#fff'; c.fillRect(170, 890, 110, 130); c.fillStyle = '#6b3d22'; c.fillRect(180, 900, 90, 120); c.fillStyle = '#fff'; c.fillRect(205, 775, 42, 42); c.fillStyle = '#ffd97a'; c.fillRect(211, 781, 30, 30);
+      c.fillStyle = '#7a5a3c'; c.fillRect(330, 1010, 330, 20); [360, 460, 560, 640].forEach((x) => { c.fillStyle = '#553c26'; c.fillRect(x, 1010, 14, 90); });
+      for (let i = 0; i < 7; i++) { const x = 820 + R() * 500, y = 200 + R() * 170; c.strokeStyle = '#2b2b3a'; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 26, y - 8); c.quadraticCurveTo(x - 10, y - 16, x, y); c.quadraticCurveTo(x + 10, y - 16, x + 26, y - 8); c.stroke(); }
+    },
+    function undervatn(c) {
+      const R = slump(22);
+      c.fillStyle = overgang(c, 0, 0, 0, PH, ['#5fd0e6', '#1f8fc4', '#0d4f8a', '#0a2f5c']); c.fillRect(0, 0, PW, PH);
+      for (let i = 0; i < 9; i++) { const x = 80 + i * 180 + R() * 60; poly(c, [[x, 0], [x + 60 + R() * 60, 0], [x - 180 + R() * 60, 1000], [x - 360, 1000]], 'rgba(255,255,255,.08)'); }
+      poly(c, [[0, 760], [180, 640], [330, 740], [480, 700], [640, 860], [820, 1000], [0, 1000]], '#124a78');
+      poly(c, [[PW, 620], [1420, 560], [1290, 700], [1120, 760], [940, 1000], [PW, 1000]], '#0f426e');
+      const sand = rygg(R, 1030, 60, .5); fjell(c, sand, PH, overgang(c, 0, 980, 0, PH, ['#e8cf94', '#b99355']));
+      for (let i = 0; i < 700; i++) ellipse(c, R() * PW, 1060 + R() * 140, 2 + R() * 4, 2 + R() * 2, 0, R() < .5 ? '#a27c45' : '#f7e6ba');
+      for (let i = 0; i < 17; i++) { // tang
+        const x = i < 9 ? 40 + i * 52 : 1120 + (i - 9) * 60, h = 260 + R() * 330, f = ['#2f8f4e', '#4fae4a', '#1e6e52', '#8aa83a'][i % 4];
+        c.strokeStyle = f; c.lineWidth = 16; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, 1080);
+        for (let t = 0; t <= 1; t += .1) c.lineTo(x + Math.sin(t * 7 + i) * 26 * t, 1080 - h * t); c.stroke();
+        for (let t = .15; t < 1; t += .12) ellipse(c, x + Math.sin(t * 7 + i) * 26 * t + (Math.round(t * 100) % 24 < 12 ? 20 : -20), 1080 - h * t, 22, 9, t * 20 % 2 ? .5 : -.5, f);
+      }
+      const korall = (x, y, l, v, n, f) => { if (!n) { ellipse(c, x, y, 11, 11, 0, f); return; } const x2 = x + Math.cos(v) * l, y2 = y + Math.sin(v) * l; c.strokeStyle = f; c.lineWidth = n * 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); korall(x2, y2, l * .78, v - .45 - R() * .2, n - 1, f); korall(x2, y2, l * .78, v + .4 + R() * .2, n - 1, f); };
+      korall(600, 1090, 78, -1.6, 5, '#ff6f7d'); korall(930, 1110, 70, -1.5, 5, '#c86bd6'); korall(1090, 1090, 52, -1.7, 4, '#ffb347');
+      const fisk = (x, y, s, d, f, st, m) => {
+        c.save(); c.translate(x, y); c.scale(s * d, s);
+        poly(c, [[-70, 0], [-140, -52], [-122, 0], [-140, 52]], st); poly(c, [[-20, -48], [30, -92], [56, -40]], st); poly(c, [[-10, 48], [18, 84], [40, 42]], st);
+        ellipse(c, 0, 0, 100, 56, 0, f); c.save(); c.beginPath(); c.ellipse(0, 0, 100, 56, 0, 0, 7); c.clip();
+        c.fillStyle = st; if (m === 0) [-50, -5, 40].forEach((q) => c.fillRect(q, -60, 18, 120)); if (m === 1) for (let i = 0; i < 12; i++) ellipse(c, -70 + (i % 6) * 24, -18 + Math.floor(i / 6) * 34, 8, 8, 0, st); if (m === 2) c.fillRect(-110, -8, 170, 16);
+        c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(-100, -56, 200, 34); c.restore();
+        ellipse(c, 64, -12, 14, 14, 0, '#fff'); ellipse(c, 68, -12, 7, 7, 0, '#111'); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 4; c.beginPath(); c.arc(88, 14, 14, 1.9, 3.6); c.stroke(); c.restore();
+      };
+      fisk(420, 330, 1.7, 1, '#ff8c1a', '#fff3df', 0); fisk(1130, 250, 1.35, -1, '#ffe14a', '#2a4bd0', 2); fisk(820, 560, 1.15, 1, '#e8436b', '#ffd0dc', 1);
+      fisk(1330, 520, 1.25, -1, '#49d17c', '#146b52', 0); fisk(230, 610, 1.0, 1, '#9a6bf0', '#ffe27a', 1); fisk(1010, 790, .85, -1, '#ff6b35', '#5b1a1a', 2);
+      for (let i = 0; i < 14; i++) fisk(560 + (i % 5) * 88 + R() * 20, 90 + Math.floor(i / 5) * 54 + R() * 14, .28, 1, '#d7ecf5', '#6fa9c4', 3);
+      for (let i = 0; i < 46; i++) { const x = [690, 980, 260, 1450][i % 4] + (R() - .5) * 90, y = R() * 900, r = 5 + R() * 17; c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); ellipse(c, x - r * .3, y - r * .3, r * .22, r * .22, 0, '#fff'); }
+      const stjerne = (x, y, r, f) => { const p = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - 1.4, q = i % 2 ? r * .45 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } c.lineJoin = 'round'; poly(c, p, f); c.strokeStyle = f; c.lineWidth = 14; c.stroke(); for (let i = 0; i < 5; i++) ellipse(c, x + Math.cos(i * 1.257 - 1.4) * r * .5, y + Math.sin(i * 1.257 - 1.4) * r * .5, 5, 5, 0, '#fff'); };
+      stjerne(780, 1130, 52, '#e2532f'); stjerne(1390, 1140, 40, '#e88a1a');
+      ellipse(c, 330, 1125, 66, 40, 0, '#d43a2f'); [-1, 1].forEach((d) => { c.strokeStyle = '#d43a2f'; c.lineWidth = 9; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(330 + d * 50, 1130 + i * 9); c.lineTo(330 + d * 92, 1116 + i * 20); c.lineTo(330 + d * 100, 1146 + i * 16); c.stroke(); } c.beginPath(); c.moveTo(330 + d * 48, 1105); c.lineTo(330 + d * 88, 1070); c.stroke(); ellipse(c, 330 + d * 94, 1056, 24, 17, d * .8, '#d43a2f'); c.fillStyle = '#222'; c.fillRect(330 + d * 20 - 3, 1070, 6, 22); ellipse(c, 330 + d * 20, 1068, 9, 9, 0, '#fff'); ellipse(c, 330 + d * 20, 1068, 4, 4, 0, '#111'); });
+    },
+    function brygga(c) {
+      const R = slump(33);
+      c.fillStyle = overgang(c, 0, 0, 0, 520, ['#8fc3e8', '#dff0f7']); c.fillRect(0, 0, PW, 800);
+      for (let i = 0; i < 7; i++) { const x = R() * PW, y = 60 + R() * 130; for (let j = 0; j < 8; j++) ellipse(c, x + (R() - .5) * 180, y + (R() - .5) * 30, 46 + R() * 34, 24 + R() * 16, 0, 'rgba(255,255,255,.7)'); }
+      const f = rygg(R, 270, 150, .5); fjell(c, f, 800, overgang(c, 0, 180, 0, 600, ['#5d8a6d', '#32583f']));
+      for (let i = 0; i < 420; i++) { const x = R() * PW, t = f[Math.floor(x / PW * 128)][1]; gran(c, x, t + 40 + R() * 230, 30 + R() * 26, '#264b35', '#31603f'); }
+      const farg = ['#c0392b', '#e9b44c', '#f3efe4', '#d9763a', '#7b2d26', '#5d86a6', '#e8d9a8', '#8c9f6a', '#b5452f'];
+      let x = -20; let i = 0;
+      while (x < PW) {
+        const b = 170 + R() * 34, topp = 400 + R() * 60, col = farg[i % farg.length], lys = i % farg.length === 2 || i % farg.length === 6, m = x + b / 2, tk = lys ? '#8a7a5f' : '#fff';
+        poly(c, [[x, 830], [x, topp], [m, topp - 150], [x + b, topp], [x + b, 830]], col);
+        for (let y = topp - 130; y < 830; y += 13) { c.fillStyle = 'rgba(0,0,0,.1)'; const w = y < topp ? (y - topp + 150) / 150 * b : b; c.fillRect(m - w / 2, y, w, 3); }
+        c.strokeStyle = '#4a4038'; c.lineWidth = 15; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(x - 6, topp + 6); c.lineTo(m, topp - 154); c.lineTo(x + b + 6, topp + 6); c.stroke();
+        c.fillStyle = tk; c.fillRect(m - 20, topp - 92, 40, 52); c.fillStyle = '#36424c'; c.fillRect(m - 14, topp - 86, 28, 40); c.fillStyle = tk; c.fillRect(m - 2, topp - 86, 4, 40);
+        for (let rad = 0; rad < 3; rad++) for (let k = 0; k < 3; k++) {
+          const vx = x + b * (.2 + k * .3) - 19, vy = topp + 24 + rad * 104; if (rad === 2 && k === 1) continue;
+          c.fillStyle = tk; c.fillRect(vx - 5, vy - 5, 48, 70); c.fillStyle = R() < .35 ? '#ffd77a' : '#3b4c5a'; c.fillRect(vx, vy, 38, 60); c.fillStyle = tk; c.fillRect(vx + 17, vy, 4, 60); c.fillRect(vx, vy + 22, 38, 4);
+          if (rad === 1) { c.fillStyle = '#6b4a2f'; c.fillRect(vx - 6, vy + 64, 50, 10); for (let q = 0; q < 6; q++) ellipse(c, vx + q * 8, vy + 62, 7, 7, 0, ['#e8436b', '#ffd23f', '#fff'][(q + i) % 3]); }
+        }
+        c.fillStyle = tk; c.fillRect(m - 30, 690, 60, 140); c.fillStyle = ['#2e5e4e', '#5b2333', '#2b3f66'][i % 3]; c.fillRect(m - 23, 698, 46, 132); ellipse(c, m + 14, 766, 4, 4, 0, '#ffd54a');
+        x += b; i++;
+      }
+      c.fillStyle = '#8b7355'; c.fillRect(0, 826, PW, 46); for (let q = 0; q < PW; q += 34) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(q, 826, 3, 46); }
+      for (let q = 10; q < PW; q += 118) { c.fillStyle = '#5a452f'; c.fillRect(q, 862, 20, 64); }
+      // spegling
+      c.save(); c.beginPath(); c.rect(0, 890, PW, 310); c.clip(); c.translate(0, 1716); c.scale(1, -1); c.globalAlpha = .55; c.drawImage(c.canvas, 0, 0, c.canvas.width, c.canvas.height, 0, 0, PW, PH); c.restore();
+      c.fillStyle = overgang(c, 0, 890, 0, PH, ['rgba(38,84,108,.35)', 'rgba(16,48,72,.85)']); c.fillRect(0, 890, PW, 310);
+      for (let q = 0; q < 460; q++) { const y = 895 + R() * 305, b = 16 + R() * 60; c.fillStyle = R() < .5 ? 'rgba(255,255,255,.13)' : 'rgba(8,36,58,.22)'; c.fillRect(R() * PW - 40, y, b, 3 + R() * 4); }
+      const baat = (x, y, s, f1, f2) => { c.save(); c.translate(x, y); c.scale(s, s); poly(c, [[-150, 0], [170, -14], [125, 62], [-125, 62]], f1); c.fillStyle = f2; c.fillRect(-146, 6, 300, 12); c.fillStyle = '#fff'; c.fillRect(-90, -72, 110, 72); c.fillStyle = '#2f4a5e'; c.fillRect(-78, -58, 36, 32); c.fillRect(-30, -58, 36, 32); c.fillStyle = f2; c.fillRect(-100, -84, 132, 14); c.fillStyle = '#5a3a20'; c.fillRect(60, -170, 8, 165); c.strokeStyle = '#ddd'; c.lineWidth = 2; c.beginPath(); c.moveTo(64, -168); c.lineTo(166, -14); c.moveTo(64, -168); c.lineTo(-30, -84); c.stroke(); poly(c, [[68, -168], [112, -154], [68, -140]], '#d32f2f'); c.restore(); };
+      baat(330, 1010, 1.15, '#1f5f8b', '#ffd54a'); baat(850, 1060, 1.35, '#2e7d32', '#f5f5f5'); baat(1330, 990, 1.05, '#b3261e', '#f5f5f5');
+      for (let q = 0; q < 8; q++) { const mx = R() * PW, my = 40 + R() * 250; c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.moveTo(mx - 24, my - 8); c.quadraticCurveTo(mx - 9, my - 17, mx, my); c.quadraticCurveTo(mx + 9, my - 17, mx + 24, my - 8); c.stroke(); }
+    },
+    function nordlys(c) {
+      const R = slump(44);
+      c.fillStyle = overgang(c, 0, 0, 0, 900, ['#050b24', '#0c1f45', '#174a5e']); c.fillRect(0, 0, PW, PH);
+      for (let i = 0; i < 650; i++) { const r = R() < .06 ? 4 : 1 + R() * 1.8; ellipse(c, R() * PW, R() * 760, r, r, 0, `rgba(255,255,255,${.4 + R() * .6})`); }
+      [[330, 250, '90,255,160', 1.1], [230, 330, '80,240,210', .8], [430, 200, '190,110,255', .75]].forEach((b, n) => {
+        for (let x = -10; x < PW + 10; x += 4) { const y = b[0] + Math.sin(x / 210 + n * 1.7) * 90 + Math.sin(x / 83 + n) * 28, h = b[1] * (.75 + .35 * Math.sin(x / 37 + n * 2) + .2 * Math.sin(x / 11)), a = b[3] * (.34 + .2 * Math.sin(x / 130 + n)); const g = c.createLinearGradient(0, y - h, 0, y + 46); g.addColorStop(0, `rgba(${n === 0 ? '170,90,255' : b[2]},0)`); g.addColorStop(.75, `rgba(${b[2]},${a})`); g.addColorStop(1, `rgba(${b[2]},0)`); c.fillStyle = g; c.fillRect(x, y - h, 5, h + 46); }
+      });
+      [[60, 380, 330], [1540, 400, 380], [420, 380, 440], [1250, 380, 410], [840, 360, 330], [640, 300, 250], [1060, 280, 230]].forEach((t) => tind(c, R, t[0], 950, t[1], t[2], '#6f93bd', '#34527e', '#d8ecfa', '#8fb0d4'));
+      c.fillStyle = overgang(c, 0, 850, 0, PH, ['#b9d3ea', '#6f94bd']); c.beginPath(); c.moveTo(0, 900); c.bezierCurveTo(350, 800, 620, 950, 900, 890); c.bezierCurveTo(1200, 830, 1400, 900, PW, 850); c.lineTo(PW, PH); c.lineTo(0, PH); c.fill();
+      c.fillStyle = 'rgba(100,255,180,.12)'; c.fillRect(0, 840, PW, 200);
+      for (let i = 0; i < 34; i++) { const x = i < 18 ? R() * 520 : 1130 + R() * 470; gran(c, x, 930 + i % 18 * 9 + R() * 20, 150 + R() * 150, '#123329', '#1a4334', 'rgba(225,240,255,.85)'); }
+      // hytta
+      const hx = 640, hy = 860; c.fillStyle = '#6b4026'; c.fillRect(hx, hy, 380, 190); for (let y = hy; y < hy + 190; y += 24) { c.fillStyle = '#4b2b18'; c.fillRect(hx, y, 380, 5); }
+      poly(c, [[hx - 46, hy + 14], [hx + 60, hy - 130], [hx + 320, hy - 130], [hx + 426, hy + 14]], '#eaf3fb'); poly(c, [[hx - 46, hy + 14], [hx + 426, hy + 14], [hx + 420, hy + 30], [hx - 40, hy + 30]], '#9db9d6');
+      c.fillStyle = '#5a5f68'; c.fillRect(hx + 250, hy - 205, 46, 95); c.fillStyle = '#f4f9ff'; c.fillRect(hx + 243, hy - 216, 60, 16);
+      for (let i = 0; i < 16; i++) ellipse(c, hx + 275 + i * 12 + Math.sin(i) * 12, hy - 235 - i * 20, 14 + i * 2.6, 11 + i * 2, 0, `rgba(215,225,240,${.36 - i * .02})`);
+      [[40, 60], [270, 60]].forEach((v) => { glo(c, hx + v[0] + 35, hy + v[1] + 35, 170, 'rgba(255,200,90,.45)', 'rgba(255,200,90,0)'); c.fillStyle = '#f4e3c2'; c.fillRect(hx + v[0] - 6, hy + v[1] - 6, 82, 82); c.fillStyle = '#ffc44d'; c.fillRect(hx + v[0], hy + v[1], 70, 70); c.fillStyle = '#7a4a22'; c.fillRect(hx + v[0] + 32, hy + v[1], 6, 70); c.fillRect(hx + v[0], hy + v[1] + 32, 70, 6); });
+      c.fillStyle = '#8c1f1a'; c.fillRect(hx + 155, hy + 48, 76, 142); ellipse(c, hx + 218, hy + 122, 5, 5, 0, '#ffd54a');
+      poly(c, [[hx + 155, 1050], [hx + 231, 1050], [hx + 330, 1200], [hx - 40, 1200]], 'rgba(255,214,130,.35)');
+      [[1090, 1050], [1112, 1052]].forEach((p) => { c.strokeStyle = '#d43a2f'; c.lineWidth = 9; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + 26, p[1] - 190); c.stroke(); });
+      for (let i = 0; i < 26; i++) { ellipse(c, 560 - i * 21 + Math.sin(i / 3) * 14, 1085 + i * 4.4, 9, 5, .3, '#5b7fa8'); }
+      for (let i = 0; i < 260; i++) ellipse(c, R() * PW, 1000 + R() * 200, 2, 2, 0, 'rgba(255,255,255,.7)');
+    },
+    function blomster(c) {
+      const R = slump(55);
+      c.fillStyle = overgang(c, 0, 0, 0, PH, ['#bfe3f5', '#dff0c0', '#6fa544', '#2f6b2f']); c.fillRect(0, 0, PW, PH);
+      glo(c, 1300, 60, 500, 'rgba(255,250,200,.9)', 'rgba(255,250,200,0)');
+      fjell(c, rygg(R, 200, 90, .5), 420, '#8fb8a4'); fjell(c, rygg(R, 270, 60, .5), 460, '#6d9f69');
+      c.fillStyle = overgang(c, 0, 300, 0, PH, ['#a5c95a', '#5c9a3c', '#26592a']); c.fillRect(0, 330, PW, 870);
+      const farg = [['#e53935', '#3b0d0d'], ['#ffffff', '#ffc928'], ['#7e57c2', '#ffe082'], ['#ffca28', '#8d5a12'], ['#ec5fa1', '#fff176'], ['#3f7fe0', '#e8f1ff'], ['#ff7f32', '#5b2a0a']];
+      const blom = []; for (let i = 0; i < 560; i++) { const t = Math.pow(i / 560, 1.1); blom.push([R() * PW, 340 + t * 840, 9 + t * 48]); }
+      blom.forEach((b, i) => {
+        const [x, y, s] = b; c.lineCap = 'round';
+        for (let j = 0; j < 5; j++) { c.strokeStyle = ['#3d7a33', '#7fb347', '#2c6230', '#98c65a'][Math.floor(R() * 4)]; c.lineWidth = 1 + s * .1; const gx = x + (R() - .5) * s * 5; c.beginPath(); c.moveTo(gx, y + s * 2.4); c.quadraticCurveTo(gx + (R() - .5) * s, y + s, gx + (R() - .5) * s * 1.6, y - s * R() * 1.4); c.stroke(); }
+        c.strokeStyle = '#35702f'; c.lineWidth = 1 + s * .09; c.beginPath(); c.moveTo(x, y); c.lineTo(x + s * .15, y + s * 2.4); c.stroke();
+        const [f1, f2] = farg[Math.floor(R() * farg.length)], n = 5 + Math.floor(R() * 5), v = R() * 6;
+        for (let k = 0; k < n; k++) { const a = v + k * 6.283 / n; ellipse(c, x + Math.cos(a) * s * .55, y + Math.sin(a) * s * .5, s * .5, s * (1.5 / n), a, f1); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = Math.max(.6, s * .03); c.stroke(); }
+        ellipse(c, x, y, s * .25, s * .23, 0, f2);
+        if (i % 47 === 30) { c.save(); c.translate(x + s, y - s * 1.7); c.rotate(R() - .5); const q = s * .55, w = ['#ff9f1c', '#58b7f0', '#fff3a0'][i % 3]; [-1, 1].forEach((d) => { ellipse(c, d * q * .8, -q * .4, q * .85, q * .6, d * -.5, w); ellipse(c, d * q * .6, q * .5, q * .55, q * .45, d * .5, w); ellipse(c, d * q, -q * .45, q * .25, q * .2, 0, '#2b2b2b'); }); ellipse(c, 0, 0, q * .14, q * .8, 0, '#222'); c.restore(); }
+      });
+    },
+    function kretskort(c) {
+      const R = slump(66);
+      c.fillStyle = overgang(c, 0, 0, PW, PH, ['#0c5a3a', '#0a4630', '#0d6040']); c.fillRect(0, 0, PW, PH);
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      for (let i = 0; i < 330; i++) { // baner
+        let x = Math.round(R() * 80) * 20, y = Math.round(R() * 60) * 20; const x0 = x, y0 = y; c.strokeStyle = ['#2f9a63', '#1f8453', '#46b276'][i % 3]; c.lineWidth = 5 + (i % 3) * 2; c.beginPath(); c.moveTo(x, y);
+        let d = Math.floor(R() * 4) * 2; for (let k = 0; k < 4; k++) { const l = (2 + Math.floor(R() * 8)) * 20; x += Math.round(Math.cos(d * Math.PI / 4)) * l; y += Math.round(Math.sin(d * Math.PI / 4)) * l; c.lineTo(x, y); d += R() < .5 ? 1 : -1; } c.stroke();
+        [[x0, y0], [x, y]].forEach((p) => { ellipse(c, p[0], p[1], 11, 11, 0, '#d9b24a'); ellipse(c, p[0], p[1], 5, 5, 0, '#0a2b1e'); });
+      }
+      const tekst = (t, x, y, s, f, rot) => { c.save(); c.translate(x, y); c.rotate(rot || 0); c.fillStyle = f; c.font = `700 ${s}px ui-monospace, Menlo, Consolas, monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 0, 0); c.restore(); };
+      const brikke = (x, y, b, h, namn, sub, alle) => {
+        c.fillStyle = '#cfd6da'; for (let q = 14; q < b - 14; q += 24) { c.fillRect(x + q, y - 18, 11, h + 36); } if (alle) for (let q = 14; q < h - 14; q += 24) c.fillRect(x - 18, y + q, b + 36, 11);
+        c.fillStyle = overgang(c, x, y, x + b, y + h, ['#34393d', '#15181a']); c.fillRect(x, y, b, h); c.strokeStyle = '#4b5257'; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, b - 4, h - 4);
+        ellipse(c, x + 24, y + 24, 8, 8, 0, '#777'); tekst(namn, x + b / 2, y + h / 2 - 12, Math.min(44, b / 7), '#e6ecef'); tekst(sub, x + b / 2, y + h / 2 + 28, Math.min(24, b / 11), '#98a3a9');
+      };
+      brikke(560, 400, 420, 380, 'IM-STORD', 'CPU 64-BIT', true); c.strokeStyle = '#7a858b'; c.lineWidth = 5; c.strokeRect(600, 440, 340, 300);
+      brikke(150, 130, 330, 130, 'RAM 01', '3200 MHz'); brikke(150, 330, 260, 130, 'RAM 02', '3200 MHz'); brikke(1120, 140, 300, 190, 'NETT', '10/100/1000', true); brikke(1180, 760, 260, 230, 'GPU', 'REV C', true); brikke(140, 760, 280, 160, 'BIOS', 'V 2.6');
+      for (let i = 0; i < 11; i++) { const x = 600 + (i % 6) * 72, y = i < 6 ? 250 : 900, f = ['#2e5fb8', '#8e3fb0', '#c0592b'][i % 3]; ellipse(c, x + 5, y + 6, 32, 32, 0, 'rgba(0,0,0,.4)'); ellipse(c, x, y, 31, 31, 0, f); ellipse(c, x, y, 24, 24, 0, '#d5dadd'); c.strokeStyle = '#7f888d'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 16, y); c.lineTo(x + 16, y); c.moveTo(x, y - 16); c.lineTo(x, y + 16); c.stroke(); }
+      for (let i = 0; i < 52; i++) { const x = 40 + R() * 1500, y = 30 + R() * 1130; if ((x > 500 && x < 1040 && y > 340 && y < 840) || (x > 1080 && x < 1480 && y > 90 && y < 1040 && (y < 370 || y > 710)) || (x > 90 && x < 520 && y > 80 && y < 500) || (x > 90 && x < 460 && y > 710 && y < 970)) continue; c.save(); c.translate(x, y); if (R() < .5) c.rotate(Math.PI / 2); c.fillStyle = '#c9d0d3'; c.fillRect(-28, -11, 56, 22); if (i % 3) { c.fillStyle = '#c9a77a'; c.fillRect(-19, -13, 38, 26); ['#7b3f00', '#e53935', '#ffca28'].forEach((f, k) => { c.fillStyle = f; c.fillRect(-13 + k * 10, -13, 5, 26); }); } else { c.fillStyle = '#1c1c1c'; c.fillRect(-19, -13, 38, 26); } c.restore(); }
+      for (let i = 0; i < 14; i++) { const x = 90 + i * 32; c.fillStyle = '#e2b93f'; c.fillRect(x, 1110, 21, 90); }
+      for (let i = 0; i < 22; i++) { c.fillStyle = '#e2b93f'; c.fillRect(700 + i * 32, 1110, 21, 90); }
+      [[1520, 450, '#ff4136'], [1520, 510, '#2ecc40'], [1520, 570, '#ffdc00'], [1520, 630, '#39a0ff']].forEach((l) => { glo(c, l[0], l[1], 70, l[2] + 'aa', l[2] + '00'); ellipse(c, l[0], l[1], 14, 14, 0, l[2]); ellipse(c, l[0] - 4, l[1] - 4, 5, 5, 0, '#fff'); });
+      [[45, 45], [1555, 45], [45, 1040], [1555, 1040]].forEach((p) => { ellipse(c, p[0], p[1], 30, 30, 0, '#d9b24a'); ellipse(c, p[0], p[1], 17, 17, 0, '#12181b'); });
+      tekst('STORD 5400', 800, 1040, 34, '#dff5e8'); tekst('MADE IN VESTLANDET', 1250, 1060, 24, '#dff5e8'); tekst('J1', 540, 1150, 26, '#dff5e8'); tekst('USB', 70, 610, 28, '#dff5e8', -1.57);
+    },
+    function server(c) {
+      const R = slump(77);
+      c.fillStyle = '#0b1116'; c.fillRect(0, 0, PW, PH);
+      const kab = ['#2f7de1', '#e53935', '#ffca28', '#43a047', '#ff7f32', '#ab47bc', '#eceff1'], portar = [];
+      for (let k = 0; k < 4; k++) {
+        const x = 22 + k * 394, b = 374; c.fillStyle = overgang(c, x, 0, x + b, 0, ['#2a343b', '#1a2227', '#2a343b']); c.fillRect(x, 0, b, PH); c.fillStyle = '#39464e'; c.fillRect(x, 0, 20, PH); c.fillRect(x + b - 20, 0, 20, PH);
+        for (let y = 12; y < PH; y += 30) { c.fillStyle = '#0c1114'; c.fillRect(x + 6, y, 8, 12); c.fillRect(x + b - 14, y, 8, 12); }
+        let y = 16; while (y < PH - 30) {
+          const t = Math.floor(R() * 4), h = [62, 92, 122, 62][t], bx = x + 26, bb = b - 52; c.fillStyle = overgang(c, 0, y, 0, y + h, ['#4a5a64', '#26323a']); c.fillRect(bx, y, bb, h - 6); c.strokeStyle = '#0a0f12'; c.lineWidth = 3; c.strokeRect(bx, y, bb, h - 6);
+          if (t === 0 || t === 3) for (let p = 0; p < 12; p++) for (let r = 0; r < 2; r++) { const px = bx + 14 + p * 22, py = y + 8 + r * 22; c.fillStyle = '#080c0e'; c.fillRect(px, py, 17, 15); c.fillStyle = ['#38e06a', '#ffb52e', '#38e06a', '#233'][Math.floor(R() * 4)]; c.fillRect(px, py - 4, 6, 4); if (R() < .3) portar.push([px + 8, py + 9]); }
+          if (t === 1) for (let p = 0; p < 8; p++) { c.fillStyle = '#141b1f'; c.fillRect(bx + 10 + p * 34, y + 10, 29, h - 26); c.fillStyle = '#5c6d77'; c.fillRect(bx + 14 + p * 34, y + 16, 21, 8); ellipse(c, bx + 24 + p * 34, y + h - 26, 4, 4, 0, R() < .8 ? '#37c5ff' : '#ff4136'); }
+          if (t === 2) { for (let p = 0; p < 26; p++) for (let r = 0; r < 7; r++) ellipse(c, bx + 14 + p * 8.4, y + 14 + r * 14, 3, 3, 0, '#0c1215'); c.fillStyle = '#07222b'; c.fillRect(bx + 236, y + 14, 74, 40); c.fillStyle = '#4de3ff'; c.font = '700 22px ui-monospace, monospace'; c.textAlign = 'left'; c.fillText(['42°C', '10.0', 'OK', '99 %'][Math.floor(R() * 4)], bx + 243, y + 41); ellipse(c, bx + 250, y + 84, 9, 9, 0, '#38e06a'); ellipse(c, bx + 280, y + 84, 9, 9, 0, '#ffb52e'); }
+          y += h;
+        }
+      }
+      c.lineCap = 'round'; for (let i = 0; i + 1 < portar.length; i += 1) { const a = portar[i], b = portar[(i * 7 + 13) % portar.length]; if (Math.abs(a[0] - b[0]) > 640 || R() < .35) continue; const s = 60 + R() * 170, f = kab[Math.floor(R() * kab.length)]; [['rgba(0,0,0,.45)', 13], [f, 9], ['rgba(255,255,255,.25)', 2.5]].forEach(([st, w]) => { c.strokeStyle = st; c.lineWidth = w; c.beginPath(); c.moveTo(a[0], a[1]); c.bezierCurveTo(a[0], a[1] + s, b[0], b[1] + s, b[0], b[1]); c.stroke(); }); [a, b].forEach((p) => { c.fillStyle = f; c.fillRect(p[0] - 8, p[1] - 8, 16, 16); }); }
+    },
+    function mosaikk(c) {
+      const R = slump(88), nx = 25, ny = 19, P = [];
+      for (let j = 0; j <= ny; j++) { P.push([]); for (let i = 0; i <= nx; i++) P[j].push([i * PW / nx + (i && i < nx ? (R() - .5) * 46 : 0), j * PH / ny + (j && j < ny ? (R() - .5) * 46 : 0)]); }
+      const tri = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = P[j][i], b = P[j][i + 1], d = P[j + 1][i], e = P[j + 1][i + 1]; if (R() < .5) tri.push([a, b, e], [a, e, d]); else tri.push([a, b, d], [b, e, d]); }
+      tri.forEach((t) => {
+        const x = (t[0][0] + t[1][0] + t[2][0]) / 3 - 800, y = (t[0][1] + t[1][1] + t[2][1]) / 3 - 600, d = Math.hypot(x, y), v = Math.atan2(y, x);
+        const h = (v * 180 / Math.PI + d * .42 + 720) % 360, l = 40 + 17 * Math.sin(d / 70) + R() * 12, s = 72 + R() * 20;
+        poly(c, t, d < 90 ? `hsl(48 95% ${70 + R() * 12}%)` : `hsl(${h} ${s}% ${l}%)`);
+        c.save(); c.clip(); const g = c.createLinearGradient(t[0][0], t[0][1], t[2][0], t[2][1]); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(0, 0, PW, PH); c.restore();
+      });
+      c.lineJoin = 'round'; c.strokeStyle = '#17120d'; c.lineWidth = 7; tri.forEach((t) => { c.beginPath(); c.moveTo(...t[0]); c.lineTo(...t[1]); c.lineTo(...t[2]); c.closePath(); c.stroke(); });
+      c.lineWidth = 12; [95, 300, 520].forEach((r) => { c.beginPath(); c.arc(800, 600, r, 0, 7); c.stroke(); });
+    }
+  ];
+  function lagBilete(i, w, h) { const k = document.createElement('canvas'); k.width = w; k.height = h; const c = k.getContext('2d'); c.scale(w / PW, h / PH); MOTIV[i](c); return k; }
+
+  /* ---------- Spelet ---------- */
+  // Ei gruppe g = { r, x, y, ids, fast }. Ein bit med heimeplass h ligg på R(r)·h + (x, y).
+  // Difor høyrer to grupper saman når dei har same r og (nesten) same (x, y).
+  const lerret = $('lerret'), ctx = lerret.getContext('2d'), proeve = document.createElement('canvas').getContext('2d');
+  let N = null, nr = -1, bilete = null, bitar = [], grupper = [], b0 = 0, h0 = 0;
+  let bord = { x: 0, y: 0, w: 1, h: 1 }, syn = { z: 1, x: 0, y: 0 }, grunn = 1, dpr = 1, cw = 1, ch = 1;
+  let dra = null, visBilete = false, berreKant = false, hint = null, ferdig = false, ferdigTid = 0;
+  let brukt = 0, startT = 0, ventar = false;
+  const peik = new Map(); let knip = null;
+
+  const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
+  const ut = (g, x, y) => [COS[g.r] * x - SIN[g.r] * y + g.x, SIN[g.r] * x + COS[g.r] * y + g.y];
+  const inn = (g, x, y) => { x -= g.x; y -= g.y; return [COS[g.r] * x + SIN[g.r] * y, -SIN[g.r] * x + COS[g.r] * y]; };
+  const skala = () => grunn * syn.z;
+  const tilBord = (sx, sy) => [(sx - syn.x) / skala(), (sy - syn.y) / skala()];
+
+  function kantar(k, r, fro) {
+    const R = slump(fro), j = () => (R() - .5) * .08;
+    const lag = () => { const t = .095 + R() * .015, a = j(), b = j(), c = j() * .6, d = j() * .6, e = j(), f = R() < .5 ? 1 : -1;
+      return [[0, 0], [.2, a], [.5 + b + d, -t + c], [.5 - t + b, t + c], [.5 - 2 * t + b - d, 3 * t + c], [.5 + 2 * t + b - d, 3 * t + c], [.5 + t + b, t + c], [.5 + b + d, -t + c], [.8, e], [1, 0]].map((p) => [p[0], p[1] * f]); };
+    const flat = null, H = [], V = [];
+    for (let y = 0; y <= r; y++) { H.push([]); for (let x = 0; x < k; x++) H[y].push(y === 0 || y === r ? flat : lag()); }
+    for (let y = 0; y < r; y++) { V.push([]); for (let x = 0; x <= k; x++) V[y].push(x === 0 || x === k ? flat : lag()); }
+    return { H, V };
+  }
+  function lagBitar() {
+    b0 = BW / N.k; h0 = BH / N.r; bitar = [];
+    const K = kantar(N.k, N.r, 1000 + N.k * 31 + N.r), s = PW / BW, mx = b0 * .34, my = h0 * .34;
+    const linje = (p, q, snudd) => { const l = snudd ? q.slice().reverse() : q; for (let i = 1; i < l.length; i += 3) p.bezierCurveTo(l[i][0], l[i][1], l[i + 1][0], l[i + 1][1], l[i + 2][0], l[i + 2][1]); };
+    for (let y = 0; y < N.r; y++) for (let x = 0; x < N.k; x++) {
+      const x0 = x * b0, y0 = y * h0, p = new Path2D(); p.moveTo(x0, y0);
+      const hk = (yy) => K.H[yy][x] && K.H[yy][x].map((q) => [x0 + q[0] * b0, yy * h0 + q[1] * h0]), vk = (xx) => K.V[y][xx] && K.V[y][xx].map((q) => [xx * b0 + q[1] * b0, y0 + q[0] * h0]);
+      let e = hk(y); e ? linje(p, e) : p.lineTo(x0 + b0, y0);
+      e = vk(x + 1); e ? linje(p, e) : p.lineTo(x0 + b0, y0 + h0);
+      e = hk(y + 1); e ? linje(p, e, true) : p.lineTo(x0, y0 + h0);
+      e = vk(x); e ? linje(p, e, true) : p.lineTo(x0, y0);
+      p.closePath();
+      const k = document.createElement('canvas'); k.width = Math.ceil((b0 + 2 * mx) * s); k.height = Math.ceil((h0 + 2 * my) * s);
+      const c = k.getContext('2d'); c.scale(s, s); c.translate(mx - x0, my - y0);
+      c.save(); c.clip(p); c.drawImage(bilete, 0, 0, BW, BH);
+      c.lineJoin = 'round'; const t = Math.min(b0, h0) * .035; c.lineWidth = t * 2; c.strokeStyle = 'rgba(255,255,255,.22)'; c.stroke(p); c.lineWidth = t; c.strokeStyle = 'rgba(0,0,0,.28)'; c.stroke(p); c.restore();
+      c.lineWidth = .9; c.strokeStyle = 'rgba(0,0,0,.65)'; c.stroke(p);
+      bitar.push({ x0, y0, p, k, mx, my, kant: !x || !y || x === N.k - 1 || y === N.r - 1 });
+    }
+  }
+
+  function maalBord() {
+    const r = lerret.parentElement.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
+    cw = Math.max(1, r.width); ch = Math.max(1, r.height); lerret.width = Math.round(cw * dpr); lerret.height = Math.round(ch * dpr);
+    const a = cw / ch, m = 46; let w = Math.sqrt((N.k < 6 ? 3.7 : N.k < 9 ? 3.1 : 2.7) * BW * BH * a), h = w / a;
+    if (w < BW + 2 * m) { w = BW + 2 * m; h = w / a; } if (h < BH + 2 * m) { h = BH + 2 * m; w = h * a; }
+    const staande = h - BH > w - BW;
+    bord = { w, h, x: -(w - BW) / 2, y: staande ? -m : -(h - BH) / 2 }; grunn = cw / w;
+    syn.z = 1; klem();
+  }
+  function klem() { const s = skala(), min = cw - bord.w * s - bord.x * s, minY = ch - bord.h * s - bord.y * s; syn.x = Math.min(-bord.x * s, Math.max(min, syn.x)); syn.y = Math.min(-bord.y * s, Math.max(minY, syn.y)); if (syn.z <= 1.001) { syn.x = -bord.x * s; syn.y = -bord.y * s; } $('bHeile').classList.toggle('skjult', syn.z < 1.02); }
+  function zoom(f, sx, sy) { const [x, y] = tilBord(sx, sy); syn.z = Math.min(6, Math.max(1, syn.z * f)); syn.x = sx - x * skala(); syn.y = sy - y * skala(); klem(); teikn(); }
+
+  function plassar(tal) { // ledige plassar rundt brettet
+    const L = Math.max(b0, h0); let f = 1.45, ut = [];
+    while (f > .2) {
+      const c = L * f, kx = L * .62, nx = Math.max(2, Math.floor((bord.w - 2 * kx) / c) + 1), ny = Math.max(2, Math.floor((bord.h - 2 * kx) / c) + 1), dx = (bord.w - 2 * kx) / (nx - 1), dy = (bord.h - 2 * kx) / (ny - 1); ut = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = bord.x + kx + i * dx, y = bord.y + kx + j * dy, q = L * .5; if (x + q > 0 && x - q < BW && y + q > 0 && y - q < BH) continue; ut.push([x, y]); }
+      if (ut.length >= tal) return ut; f -= .05;
+    }
+    // svært smalt bord: bruk brettet òg
+    while (ut.length < tal) ut.push([bord.x + L / 2 + Math.random() * (bord.w - L), bord.y + L / 2 + Math.random() * (bord.h - L)]);
+    return ut;
+  }
+  const stokk = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function boks(g) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; g.ids.forEach((i) => { const p = bitar[i]; a = Math.min(a, p.x0); b = Math.min(b, p.y0); c = Math.max(c, p.x0 + b0); d = Math.max(d, p.y0 + h0); }); return [a, b, c, d]; }
+  function midt(g) { const [a, b, c, d] = boks(g); return ut(g, (a + c) / 2, (b + d) / 2); }
+  function setMidt(g, x, y) { const m = midt(g); g.x += x - m[0]; g.y += y - m[1]; }
+  function spreiUt(liste) { const p = stokk(plassar(liste.length)); liste.forEach((g, i) => setMidt(g, p[i][0], p[i][1])); }
+  function innanfor(g) { const m = midt(g), k = Math.min(b0, h0) * .4, x = Math.min(bord.x + bord.w - k, Math.max(bord.x + k, m[0])), y = Math.min(bord.y + bord.h - k, Math.max(bord.y + k, m[1])); if (x !== m[0] || y !== m[1]) setMidt(g, x, y); }
+  function sorter() { grupper.forEach((g, i) => g.o = i); grupper.sort((a, b) => (b.fast - a.fast) || (b.ids.length - a.ids.length) || (a.o - b.o)); }
+
+  function nyRunde() {
+    grupper = bitar.map((_, i) => ({ r: N.snu ? Math.floor(Math.random() * 4) : 0, x: 0, y: 0, ids: [i], fast: false }));
+    spreiUt(grupper); stokk(grupper); brukt = 0; startT = Date.now(); ferdig = false; $('banner').classList.add('skjult'); lagreSpel();
+  }
+  const tid = () => { const s = Math.floor(brukt + (startT ? (Date.now() - startT) / 1000 : 0)); return s; };
+  const visTid = (s) => (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0');
+  function lagreSpel() { if (nr < 0) return; legg('puslespel' + nr, ferdig ? null : { t: tid(), g: grupper.map((g) => [g.r, Math.round(g.x * 100) / 100, Math.round(g.y * 100) / 100, g.fast ? 1 : 0, g.ids]) }); }
+  function hentSpel() {
+    const l = nr >= 0 && hent('puslespel' + nr); if (!l || !Array.isArray(l.g)) return false;
+    const alle = l.g.flatMap((g) => g[4]); if (alle.length !== bitar.length || new Set(alle).size !== alle.length || !alle.every((i) => bitar[i])) return false;
+    grupper = l.g.map((g) => ({ r: g[0] & 3, x: +g[1], y: +g[2], fast: !!g[3], ids: g[4] })); brukt = +l.t || 0; startT = Date.now(); ferdig = false; flyttInn(); sorter(); return true;
+  }
+  function flyttInn() { // etter at bordet har fått ny form
+    const uta = grupper.filter((g) => { if (g.fast) return false; const m = midt(g); return m[0] < bord.x || m[1] < bord.y || m[0] > bord.x + bord.w || m[1] > bord.y + bord.h; });
+    if (!uta.length) return; const einslege = uta.filter((g) => g.ids.length === 1); if (einslege.length > 3) spreiUt(grupper.filter((g) => !g.fast && g.ids.length === 1 && !paaBrett(g))); uta.forEach(innanfor);
+  }
+  const paaBrett = (g) => { const m = midt(g); return m[0] > 0 && m[1] > 0 && m[0] < BW && m[1] < BH; };
+
+  /* Prøv å feste ei gruppe til brettet eller til naboar. */
+  function fest(g) {
+    const tol = Math.min(Math.min(b0, h0) * .3, Math.max(Math.min(b0, h0) * .2, 13 / skala())); let treff = false, meir = true;
+    while (meir) {
+      meir = false;
+      if (!g.fast && g.r === 0 && Math.hypot(g.x, g.y) < tol && (!N.streng || g.ids.some((i) => bitar[i].kant))) { g.x = g.y = 0; g.fast = treff = true; }
+      const sett = new Set(g.ids);
+      for (const o of grupper) {
+        if (o === g || o.r !== g.r || Math.hypot(o.x - g.x, o.y - g.y) > tol) continue;
+        const nabo = o.ids.some((i) => { const k = i % N.k; return (k && sett.has(i - 1)) || (k < N.k - 1 && sett.has(i + 1)) || sett.has(i - N.k) || sett.has(i + N.k); });
+        if (!nabo) continue;
+        if (o.fast || (!g.fast && o.ids.length > g.ids.length)) { g.x = o.x; g.y = o.y; g.fast = g.fast || o.fast; }
+        g.ids = g.ids.concat(o.ids); grupper.splice(grupper.indexOf(o), 1); treff = meir = true; break;
+      }
+    }
+    if (treff) { Lyd.klikk(); blink = { ids: g.ids, t: performance.now() }; }
+    if (grupper.length === 1 && !ferdig) { grupper[0].r = 0; grupper[0].x = grupper[0].y = 0; grupper[0].fast = true; siger(); }
+    return treff;
+  }
+  let blink = null;
+  function siger() {
+    const s = tid(); brukt = s; startT = 0; ferdig = true; ferdigTid = performance.now(); let tekst = bitar.length + ' bitar på ' + visTid(s) + '.';
+    if (nr >= 0) { const r = hent('puslespelRekord') || {}; if (r[nr] && s < r[nr]) tekst += ' Ny rekord!'; if (!r[nr] || s < r[nr]) r[nr] = s; legg('puslespelRekord', r); }
+    lagreSpel(); Lyd.siger(); setBilete(false); setKant(false); syn.z = 1; klem();
+    const b = $('banner'), neste = nr >= 0 && nr < NIVAA.length - 1; b.innerHTML = 'Ferdig!<small></small><div></div>'; b.querySelector('small').textContent = tekst;
+    const knapp = (t, f, h) => { const k = document.createElement('button'); k.textContent = t; if (h) k.className = 'hovud'; k.onclick = f; b.lastChild.append(k); };
+    if (neste) knapp('Neste: ' + NIVAA[nr + 1].namn, () => start(nr + 1), true); knapp('Alle nivå', visVal, !neste); b.classList.remove('skjult');
+  }
+
+  /* ---------- Teikning ---------- */
+  function teikn() { if (ventar) return; ventar = true; requestAnimationFrame((t) => { ventar = false; maal(t); }); }
+  function maal(naa) {
+    if (!N) return; let igjen = false; const s = skala() * dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3a2c22'; ctx.fillRect(0, 0, lerret.width, lerret.height);
+    const til = () => ctx.setTransform(s, 0, 0, s, syn.x * dpr, syn.y * dpr); til();
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-10, -10, BW + 20, BH + 20); ctx.fillStyle = '#1d5c3c'; ctx.fillRect(0, 0, BW, BH); ctx.strokeStyle = '#c8a24a'; ctx.lineWidth = 5; ctx.strokeRect(-5, -5, BW + 10, BH + 10);
+    if (N.skugge && !ferdig) { ctx.globalAlpha = .26; ctx.drawImage(bilete, 0, 0, BW, BH); ctx.globalAlpha = 1; }
+    const enGruppe = (g) => {
+      const held = dra && dra.g === g && dra.flytta; til();
+      if (g.anim) { const t = Math.min(1, (naa - g.anim.t) / 130); if (t < 1) { const [mx, my] = midt(g); ctx.translate(mx, my); ctx.rotate(-(1 - t) * Math.PI / 2); ctx.translate(-mx, -my); igjen = true; } else g.anim = null; }
+      ctx.translate(g.x, g.y); ctx.rotate(g.r * Math.PI / 2);
+      if (held) { ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 6 * dpr; }
+      for (const i of g.ids) { const p = bitar[i]; ctx.globalAlpha = berreKant && !p.kant && !g.fast && g.ids.length === 1 ? .1 : 1; ctx.drawImage(p.k, p.x0 - p.mx, p.y0 - p.my, b0 + 2 * p.mx, h0 + 2 * p.my); }
+      ctx.globalAlpha = 1; ctx.shadowColor = 'transparent'; ctx.shadowBlur = ctx.shadowOffsetY = 0;
+      if (blink && blink.ids === g.ids && !ferdig) { const t = (naa - blink.t) / 350; if (t < 1 && !roleg) { ctx.fillStyle = `rgba(255,255,255,${.3 * (1 - t)})`; g.ids.forEach((i) => ctx.fill(bitar[i].p)); igjen = true; } else blink = null; }
+      if (hint && g.ids.includes(hint.i)) { ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 7 / skala() + 2; ctx.stroke(bitar[hint.i].p); }
+    };
+    grupper.forEach((g) => { if (!(dra && dra.g === g)) enGruppe(g); });
+    if (hint) { til(); ctx.strokeStyle = '#ffd54a'; ctx.setLineDash([14, 10]); ctx.lineWidth = 5 / skala() + 1; ctx.stroke(bitar[hint.i].p); ctx.setLineDash([]); }
+    if (dra && dra.g) enGruppe(dra.g);
+    til();
+    if (ferdig) { const t = roleg ? 1 : Math.min(1, (naa - ferdigTid) / 900); ctx.globalAlpha = t; ctx.drawImage(bilete, 0, 0, BW, BH); ctx.globalAlpha = 1; if (t < 1) igjen = true; }
+    if (visBilete) { ctx.drawImage(bilete, 0, 0, BW, BH); ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 8; ctx.strokeRect(0, 0, BW, BH); }
+    if (igjen) teikn();
+  }
+  function info() { if (!N) { $('info').textContent = ''; return; } const lagt = bitar.length - grupper.filter((g) => !g.fast).reduce((a, g) => a + g.ids.length, 0); $('info').textContent = lagt + ' av ' + bitar.length + ' · ' + visTid(tid()); }
+  let tipsT = 0; function tips(t, ms) { $('tips').textContent = t; $('tips').classList.remove('borte'); clearTimeout(tipsT); tipsT = setTimeout(() => $('tips').classList.add('borte'), ms || 4500); }
+
+  /* ---------- Mus og fingrar ---------- */
+  function finn(x, y, finger) {
+    const ok = (g) => !g.fast && !(berreKant && g.ids.length === 1 && !bitar[g.ids[0]].kant);
+    for (let i = grupper.length - 1; i >= 0; i--) { const g = grupper[i]; if (!ok(g)) continue; const [a, b] = inn(g, x, y); if (g.ids.some((q) => { const p = bitar[q]; return a > p.x0 - p.mx && b > p.y0 - p.my && a < p.x0 + b0 + p.mx && b < p.y0 + h0 + p.my && proeve.isPointInPath(p.p, a, b); })) return g; }
+    if (!finger) return null; let best = null, bd = 22 / skala() + Math.min(b0, h0) * .4;
+    grupper.forEach((g) => { if (ok(g) && g.ids.length === 1) { const m = midt(g), d = Math.hypot(m[0] - x, m[1] - y); if (d < bd) { bd = d; best = g; } } }); return best;
+  }
+  const pos = (e) => { const r = lerret.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  function snu(g) { const m = midt(g); g.r = (g.r + 1) & 3; setMidt(g, m[0], m[1]); if (!roleg) g.anim = { t: performance.now() }; Lyd.snu(); }
+  function slepp() { if (!dra) return; const g = dra.g; if (g) { if (!dra.flytta && N.snu) snu(g); innanfor(g); fest(g); sorter(); lagreSpel(); info(); } dra = null; lerret.classList.remove('held'); teikn(); }
+  lerret.addEventListener('pointerdown', (e) => {
+    if (ferdig || e.button > 0) return; const p = pos(e); peik.set(e.pointerId, p); try { lerret.setPointerCapture(e.pointerId); } catch (x) {}
+    if (visBilete) { setBilete(false); return; }
+    if (peik.size === 2) { if (dra && dra.g) { dra.flytta = true; slepp(); } dra = null; const [a, b] = [...peik.values()]; knip = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; return; }
+    if (peik.size > 1) return;
+    const [x, y] = tilBord(...p), g = finn(x, y, e.pointerType !== 'mouse'); hint = hint && g && g.ids.includes(hint.i) ? hint : null;
+    if (g) { grupper.splice(grupper.indexOf(g), 1); grupper.push(g); }
+    dra = { id: e.pointerId, g, sx: p[0], sy: p[1], x, y, gx: g ? g.x : 0, gy: g ? g.y : 0, vx: syn.x, vy: syn.y, flytta: false, grense: e.pointerType === 'mouse' ? 4 : 9 }; lerret.classList.add('held'); teikn();
+  });
+  lerret.addEventListener('pointermove', (e) => {
+    if (!peik.has(e.pointerId)) return; const p = pos(e); peik.set(e.pointerId, p);
+    if (knip && peik.size >= 2) { const [a, b] = [...peik.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; syn.x += x - knip.x; syn.y += y - knip.y; zoom(d / Math.max(1, knip.d), x, y); knip = { d, x, y }; return; }
+    if (!dra || dra.id !== e.pointerId) return;
+    if (!dra.flytta && Math.hypot(p[0] - dra.sx, p[1] - dra.sy) < dra.grense) return; dra.flytta = true;
+    if (dra.g) { const [x, y] = tilBord(...p); dra.g.x = dra.gx + x - dra.x; dra.g.y = dra.gy + y - dra.y; } else { syn.x = dra.vx + p[0] - dra.sx; syn.y = dra.vy + p[1] - dra.sy; klem(); }
+    teikn();
+  });
+  const opp = (e) => { if (!peik.delete(e.pointerId)) return; if (peik.size < 2) knip = null; if (dra && dra.id === e.pointerId) { if (e.type === 'pointercancel') dra.flytta = true; slepp(); } };
+  lerret.addEventListener('pointerup', opp); lerret.addEventListener('pointercancel', opp);
+  lerret.addEventListener('wheel', (e) => { e.preventDefault(); if (!ferdig) zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .004), ...pos(e)); }, { passive: false });
+  lerret.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  /* ---------- Knappar og val ---------- */
+  function setBilete(p) { visBilete = p; $('bBilete').setAttribute('aria-pressed', p); teikn(); }
+  function setKant(p) { berreKant = p; $('bKant').setAttribute('aria-pressed', p); teikn(); }
+  $('bBilete').onclick = () => { if (!ferdig) setBilete(!visBilete); };
+  $('bKant').onclick = () => { if (!ferdig) setKant(!berreKant); };
+  $('bRydd').onclick = () => { if (ferdig) return; hint = null; const l = grupper.filter((g) => !g.fast && g.ids.length === 1); spreiUt(l); sorter(); lagreSpel(); teikn(); };
+  $('bHint').onclick = () => {
+    if (ferdig) return; const fast = new Set(grupper.filter((g) => g.fast).flatMap((g) => g.ids)), laus = grupper.filter((g) => !g.fast).flatMap((g) => g.ids);
+    const nabo = (i) => (i % N.k && fast.has(i - 1)) || (i % N.k < N.k - 1 && fast.has(i + 1)) || fast.has(i - N.k) || fast.has(i + N.k);
+    let l = laus.filter((i) => nabo(i)); if (!l.length) l = laus.filter((i) => bitar[i].kant); if (!l.length) l = laus; if (!l.length) return;
+    setBilete(false); hint = { i: l[Math.floor(Math.random() * l.length)] }; const g = grupper.find((q) => q.ids.includes(hint.i)); if (!g.fast) { grupper.splice(grupper.indexOf(g), 1); grupper.push(g); }
+    tips('Den gule biten høyrer heime i den stipla ramma.' + (g.r ? ' Han må snuast òg.' : '')); teikn();
+  };
+  $('bHeile').onclick = () => { syn.z = 1; klem(); teikn(); };
+  let sikker = 0; $('bOmatt').onclick = () => { // to trykk, så ingen mistar arbeidet sitt ved eit uhell
+    const b = $('bOmatt'), tilbake = () => { sikker = 0; b.textContent = 'Start på nytt'; };
+    if (!sikker && !ferdig) { sikker = setTimeout(tilbake, 3000); b.textContent = 'Trykk igjen for å starte på nytt'; return; }
+    clearTimeout(sikker); tilbake(); hint = null; setBilete(false); setKant(false); nyRunde(); info(); teikn();
+  };
+  $('bNivaa').onclick = () => visVal();
+  const visLyd = () => { $('bLyd').textContent = Lyd.paa ? '🔊' : '🔇'; }; $('bLyd').onclick = () => { Lyd.byt(); visLyd(); }; visLyd();
+  document.addEventListener('pointerdown', () => Lyd.vekk(), { once: true });
+
+  function opne(n, i, b) {
+    N = n; nr = i; bilete = b; hint = null; dra = null; peik.clear(); knip = null; visBilete = berreKant = false; ferdig = false; setBilete(false); setKant(false); $('banner').classList.add('skjult');
+    $('val').classList.add('skjult'); $('spel').classList.remove('skjult'); document.body.classList.add('spelar'); window.scrollTo(0, 0); $('tittel').textContent = (i >= 0 ? (i + 1) + '. ' : '') + n.namn;
+    lagBitar(); maalBord(); const halde = hentSpel(); if (!halde) nyRunde(); info(); teikn();
+    tips(halde ? 'Du held fram der du slapp.' : N.snu ? 'Trykk på ein bit for å snu han.' : N.streng ? 'Kantbitane klikkar fast på brettet. Resten må få tak i ein nabo.' : 'Dra bitane inn på brettet.', 5500);
+  }
+  function start(i) { opne(NIVAA[i], i, lagBilete(i, PW, PH)); }
+  function visVal() {
+    if (N && !ferdig) { lagreSpel(); } N = null; startT = 0; brukt = 0; bitar = []; grupper = []; info(); $('tittel').textContent = 'Puslespel'; $('spel').classList.add('skjult'); $('val').classList.remove('skjult'); document.body.classList.remove('spelar'); visStatus();
+  }
+  function visStatus() { const r = hent('puslespelRekord') || {}; document.querySelectorAll('.flis').forEach((f, i) => { const l = hent('puslespel' + i), paa = l && Array.isArray(l.g) && l.g.length < NIVAA[i].k * NIVAA[i].r; f.querySelector('.status').textContent = [r[i] ? '✓ Beste tid ' + visTid(r[i]) : '', paa ? 'Hald fram' : ''].filter(Boolean).join(' · '); }); }
+  NIVAA.forEach((n, i) => {
+    const f = document.createElement('button'); f.className = 'flis'; f.innerHTML = '<span class="tekst"><b></b><span class="bitar"></span><span class="status"></span></span>';
+    f.querySelector('b').textContent = (i + 1) + '. ' + n.namn; f.querySelector('.bitar').textContent = n.k * n.r + ' bitar' + (n.snu ? ', må snuast' : ''); f.prepend(lagBilete(i, 400, 300)); f.onclick = () => start(i); $('nivaa').append(f);
+  });
+  [[4, 3], [5, 4], [7, 5], [8, 6], [10, 7], [11, 8], [14, 10]].forEach(([k, r]) => { const o = new Option(k * r, k + 'x' + r); if (k === 7) o.selected = true; $('eigeTal').add(o); });
+  $('eigeFil').onchange = (e) => {
+    const fil = e.target.files[0]; e.target.value = ''; if (!fil) return; const u = URL.createObjectURL(fil), im = new Image();
+    im.onload = () => { const k = document.createElement('canvas'); k.width = PW; k.height = PH; const s = Math.max(PW / im.naturalWidth, PH / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; k.getContext('2d').drawImage(im, (PW - w) / 2, (PH - h) / 2, w, h); URL.revokeObjectURL(u); const [a, b] = $('eigeTal').value.split('x').map(Number); opne({ namn: 'Ditt bilete', k: a, r: b, snu: $('eigeSnu').checked, streng: a * b >= 70 }, -1, k); };
+    im.onerror = () => { URL.revokeObjectURL(u); alert('Klarte ikkje å opne biletet. Prøv eit JPG- eller PNG-bilete.'); }; im.src = u;
+  };
+  visStatus();
+  const nyStorleik = () => { if (!N) return; const q = lerret.parentElement; if (Math.abs(q.clientWidth - cw) < 1 && Math.abs(q.clientHeight - ch) < 1) return; maalBord(); flyttInn(); teikn(); };
+  let rt = 0; const seinare = () => { clearTimeout(rt); rt = setTimeout(nyStorleik, 120); };
+  window.addEventListener('resize', seinare); if (window.ResizeObserver) new ResizeObserver(seinare).observe(lerret.parentElement);
+  setInterval(() => { if (N && !ferdig) info(); }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!N || ferdig) return; if (document.hidden) { brukt = tid(); startT = 0; lagreSpel(); } else if (!startT) startT = Date.now(); });
+  window.addEventListener('pagehide', () => { if (N && !ferdig) lagreSpel(); });
+})();
+</script>
+</body>
+</html>
